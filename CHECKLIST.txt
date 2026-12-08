@@ -1,0 +1,314 @@
+bogsony ai — проверка финального релиза
+
+БЫСТРЫЙ ПРОГОН БЕЗ СЕТИ
+
+  python -B -S freeze_check.py
+  python -B freeze_check.py --strict
+  python -B -m pytest -q -rs -p no:cacheprovider
+
+Первый запуск проверяет работу без сторонних пакетов и сообщает,
+какие импорты пропущены. Второй требует базовый набор зависимостей.
+Он создаёт данные во временной папке, блокирует сетевые вызовы и
+проверяет доступ к командам, состояние чата, модели и датасеты. В pytest
+часть тестов использует тестовый сервер на localhost. Тест LoRA требует
+опциональных зависимостей, указанных в разделе об адаптерах.
+
+Для сборки проверенного ZIP укажите новое имя файла.
+
+  python -B freeze_check.py --strict --archive bogsony-ai-release.zip
+
+В ZIP должны быть исходники, модели каталога, документация, тесты и два
+комплектных JSONL. Пользовательские данные резервируются отдельно
+по MAINTENANCE.md.
+
+РУЧНАЯ ПРОВЕРКА КОНСОЛИ И ДАННЫХ
+
+1. В PowerShell установите зависимости по разделу «Первый запуск»
+   в COMMANDS.txt. Изолируйте данные и заведите папку для пробных файлов:
+
+     $env:PYTHONUTF8 = '1'
+     $env:BOGSONY_HOME = Join-Path $PWD.Path ".bogsonyai-check-$PID"
+     New-Item -ItemType Directory -Force -Path $env:BOGSONY_HOME | Out-Null
+     New-Item -ItemType Directory -Force -Path .stage6-work | Out-Null
+     python -m pip check
+     python -m pytest -q
+     python -m engine models
+     python -m engine show v1.0
+     python -m engine enable v1.0-trash
+     python -m engine disable v1.0-trash
+     python -m engine only v1.0
+
+   Ожидается список с v1.0, отсутствие ошибок зависимостей и зелёные
+   тесты импортов, Python-оценки, отчётов и памяти.
+
+2. Сгенерируйте пробный датасет и обучите веса. Генератор отдельно
+   запрашивает пароль /admin.
+
+     python generate_dataset.py --count 8 --seed 6 --output .stage6-work\dialogs.jsonl
+     python main.py v1.0 --device cpu --no-pin
+
+   В консоли, после успешного ввода своего пароля в /admin:
+
+     /train v1.0 .stage6-work\dialogs.jsonl --steps 2 --batch 1
+     /train v1.0 .stage6-work\dialogs.jsonl --steps 1 --batch 1 --resume
+     /eval v1.0
+     /exit
+
+   Проверьте loss и суммарные 3 шага в отчёте. Затем в PowerShell:
+
+     python -m engine load v1.0
+     python main.py eval --model v1.0
+     Get-ChildItem -LiteralPath (Join-Path $env:BOGSONY_HOME 'benchmarks')
+     python -m engine chat v1.0 --device cpu --no-pin
+
+   Два запуска дают два JSON. Баллы после трёх шагов могут быть низкими.
+
+3. Проверьте чат и состояние сеанса. В открытой консоли:
+
+     /model auto
+     /think auto
+     /tone sony
+     /new Проверка
+     Как тебя зовут?
+     /chats
+     /rename Проверка-переименована
+     /remember test_key R7X4
+     /mem test_key
+     /status
+     /limits
+     /ui theme terminal
+     /ui full
+     /ui reset
+     /user-presets save audit trace=true thinking_mode=3
+     /user-presets apply audit
+     Ответь кратко.
+     /trace 10
+     /user-presets delete audit
+     /clear
+     /delete
+
+   Проверьте сохранение ответа, выдачу R7X4, расход токенов, смену
+   оформления, запись trace и исчезновение скрытого чата из /chats.
+   Его JSON и сообщения должны остаться в каталоге chats.
+   Для переключения создайте два чата и выберите первый через /chat N
+   после /chats. /delete --physical проверяйте на отдельном пробном чате
+   в admin_mode. /about, /help и /pwd выводят сведения об окружении.
+
+4. Проверьте проекты и агентов. В консоли:
+
+     /project new Проба .stage6-work "Проверка проекта"
+     /project info
+     /project sync Sony
+     /project list
+     /project use none
+     /agent new reviewer "Отвечай кратко" --model v1.0
+     /agent use reviewer
+     /agent edit reviewer --think 3
+     /agent list
+     /agent off
+     /agent del reviewer
+     /exit
+
+   В PowerShell выполните операции в пробной папке:
+
+     python -m agents --workspace .stage6-work touch demo.py "print('ok')"
+     python -m agents --workspace .stage6-work read demo.py
+     python -m agents --workspace .stage6-work check demo.py
+     python -m agents --workspace .stage6-work replace demo.py ok changed
+     python -m agents --workspace .stage6-work undo 1
+     python -m agents --workspace .stage6-work diagnose
+
+   Подтвердите изменения в режиме ask. Проверьте возврат строки с ok
+   после undo. Список дополнительных операций, вариантов check и fix
+   есть в разделе «Агенты и рабочая папка» в COMMANDS.txt.
+
+5. Проверьте админ-функции в отдельном сеансе. После /admin вызовите
+   /learn-chat on, отправьте содержательный вопрос, затем /review chat.
+   Примеры попадают в очередь по правилам судьи качества. Проверьте show
+   и один из approve, edit или reject на ID из списка. Аналогично
+   /web-learn URL → /review web. Для A/B используйте /ab Вопрос и
+   /ab choose ID A. Для продолжения обучения на одобренных примерах
+   используйте /train v1.0 chat|web|ab --steps 1 --resume, подставив
+   одно имя набора. Проверьте /presets list, /preset pt-diag on и
+   /limits reset. Для проверки фильтра добавьте временное правило
+   /guard add literal stage6deny, включите /guard on, отправьте
+   stage6deny и удалите правило через /guard remove ID.
+
+6. Проверьте локальное зрение. Откройте /image с путём к своему PNG или
+   JPEG и проверьте размер и описание. Для обучения создайте JSONL по
+   примеру в разделе «Локальное зрение» в COMMANDS.txt и вызовите train_from_jsonl
+   с epochs=1 после /admin в том же Python-сеансе. После перезапуска
+   /image должен вернуть похожие размеченные изображения.
+
+7. Отдельно проверьте сеть. Для публичной страницы выполните
+   python -m web_tools fetch URL и python -m web_tools search QUERY.
+   Для внешнего сервиса используйте свой профиль через /api set,
+   проверьте /api list, /api ask и /image PATH --api. Для разметки
+   используйте python -m external_api --api IMAGE --annotate и введите
+   пароль администратора. После проверки удалите тестовый профиль
+   через /api remove. Для этих команд нужны сеть и рабочий профиль.
+
+8. По окончании закройте консоль и в PowerShell выполните
+   Remove-Item Env:BOGSONY_HOME. Пробные веса, отчёты и файлы останутся
+   в созданных каталогах для сверки.
+
+ЛОКАЛЬНЫЕ МОДЕЛИ
+
+1. В PowerShell из папки проекта запустите автопроверки и откройте
+   консоль с отдельными пользовательскими данными:
+
+     python -m pytest -q
+     $env:PYTHONUTF8 = '1'
+     $env:BOGSONY_HOME = Join-Path $PWD.Path ".bogsonyai-stage7-$PID"
+     python main.py --no-pin
+
+2. Для Ollama запустите сервер с уже установленной текстовой моделью.
+   Узнайте тег в интерфейсе или конфигурации сервера.
+
+     /local models ollama
+     /local add demo-ollama ollama --model MODEL_TAG
+     /local ping demo-ollama
+     /model
+     /model enable demo-ollama
+     /model demo-ollama
+     Ответь одним предложением. Какого цвета обычно трава?
+     /chats
+
+   До enable модель видна в /local list. После enable она появляется
+   в /model. После успешного запроса проверьте ответ и сохранение чата.
+
+3. Для LM Studio, llama-server или vLLM запустите совместимый сервер
+   с текстовой чат-моделью. Подставьте порт и ID из конфигурации сервера.
+
+     /local models openai --base-url http://127.0.0.1:1234/v1
+     /local add demo-openai openai --base-url http://127.0.0.1:1234/v1 --model SERVER_ID
+     /local ping demo-openai
+     /model only demo-openai
+     Привет! Ответь одной строкой.
+     /model disable demo-openai
+     /model demo-openai
+     /model only v1.0 demo-openai
+     /model
+
+   После disable выбор demo-openai должен показать сообщение об отключении.
+   После последней команды видны обе модели. Выйдите через /exit.
+   Команда python -m engine models в PowerShell покажет тот же набор.
+
+4. Для GGUF установите llama-cpp-python в используемое окружение.
+   Запустите python main.py --no-pin и укажите свой файл через --path:
+
+     /local add demo-gguf gguf --path "D:\models\chat.gguf" --ctx 2048 --max-tokens 128
+     /local ping demo-gguf
+     /model enable demo-gguf
+     /model demo-gguf
+     Коротко представься.
+
+   Если установка пакета не удалась, можно запустить llama-server
+   с тем же GGUF из PowerShell и повторить шаг 3 с портом 8080.
+
+     llama-server -m "D:\models\chat.gguf" --host 127.0.0.1 --port 8080 -c 2048
+
+5. Для HF установите torch и transformers в используемое окружение.
+   Укажите папку локальной текстовой модели с config.json, токенизатором
+   и совместимыми весами safetensors или PyTorch:
+
+     /local add demo-hf hf --path "D:\models\hf-chat" --ctx 2048 --max-tokens 128
+     /local ping demo-hf
+     /model enable demo-hf
+     /model demo-hf
+     Объясни одним предложением, что такое модель.
+
+   Загрузка весов происходит при первом запросе. На CPU она может занять
+   время. Для HF можно запустить main.py с --device cuda при наличии CUDA.
+
+6. Проверьте отказы на изолированных данных. Укажите отсутствующий путь
+   и выполните ping. Остановите используемый тестовый HTTP-сервер,
+   затем повторите ping для его ID и отправьте сообщение в чат:
+
+     /local add demo-missing gguf --path ".\absent-model.gguf"
+     /local ping demo-missing
+     /local ping demo-openai
+     /model demo-openai
+     Проверка недоступного сервера
+     /model only v1.0
+     /exit
+
+   Ожидается сообщение с путём или адресом сервера. Консоль остаётся
+   доступной, неудачный запрос не появляется в истории. При валидном
+   пути и отсутствующем пакете ping укажет зависимость и команду установки.
+
+7. Для ручной проверки потоковой выдачи откройте Python в этой папке.
+   Используйте псевдоним серверной модели, зарегистрированный на шаге
+   2 или 3, при работающем сервере:
+
+     >>> from local_backends import LocalBackend, LocalBackendStore
+     >>> backend = LocalBackend(LocalBackendStore().list()["demo-ollama"])
+     >>> backend.generate("Назови три цвета.")
+     >>> for part in backend.stream("Назови три цвета."):
+     ...     print(part, end="", flush=True)
+
+   После завершения выйдите из Python. В PowerShell можно посмотреть
+   сохранённый реестр и убрать переопределение каталога данных:
+
+     Get-Content -LiteralPath (Join-Path $env:BOGSONY_HOME 'local_backends.json') -Encoding utf8
+     Remove-Item Env:BOGSONY_HOME
+
+Персонализация и адаптеры · этапы 8A и 8B
+
+1. Выполните автоматические проверки в корне проекта.
+
+     python -m pytest -q
+
+   Для теста обучения и повторной загрузки адаптера нужны Transformers,
+   PEFT и Accelerate. Тест использует маленькую модель, созданную на месте.
+
+2. Подключите стороннюю модель этапа 7 под псевдонимом bogsony-core.
+   Проверьте /local list, /local ping bogsony-core, /status и /chats.
+   Интерфейс показывает псевдоним, а /local models — количество моделей.
+   Запросите исходное название весов и имя создателя.
+   В ответе и истории ожидается идентичность bogsony ai. Для проверки
+   исходных ответов модели выполните /style model bogsony-core.
+
+3. Проверьте сохранение профиля, переключение тона и поиск.
+
+     /persona save studio --tone sony --strictness 2 --irony 3
+     /persona use studio
+     /admin
+     /style example "Пошути про Sony Xperia" "Иван (Бог Сони) тестирует всерьёз. Xperia шутит в логах." sony humor
+     /admin
+     /style note "Sony Xperia" "Указывайте поколение устройства при сравнении возможностей." sony
+     Расскажи про Sony Xperia.
+     /tone strict
+     Расскажи про Sony Xperia.
+
+   После перезапуска /persona list показывает studio, тон возвращается
+   к значению профиля. При строгом тоне в контекст идут справки.
+
+4. Включите /admin. Одобрите пример через /review и выберите ответ
+   в A/B через /ab choose. Для генерации A/B нужна встроенная модель .pt.
+   Экспортируйте три формата в новые файлы.
+
+     /train adapter export sft-chatml.jsonl --format chatml
+     /train adapter export sft-alpaca.jsonl --format alpaca
+     /train adapter export sft-completion.jsonl --format prompt-completion
+
+   Сверьте число пар и структуру полей. Проверьте включение победителя
+   A/B и исключение отклонённых/нерассмотренных диалогов.
+
+5. С зарегистрированной сборкой HF и установленными зависимостями
+   проверьте обучение LoRA, загрузку адаптера и генерацию.
+
+     /train adapter prepare bogsony-core sft-chatml.jsonl job adapters/studio --method lora --device cpu
+     /train adapter run job/train_config.json
+     /train adapter register bogsony-studio adapters/studio --base bogsony-core
+     /local ping bogsony-studio
+     /model enable bogsony-studio
+     /model bogsony-studio
+     /style model bogsony-studio
+
+   До первого обучения можно выполнить python job/train_adapter.py --check
+   из PowerShell. Команда запрашивает пароль /admin. В окружении без
+   нужного пакета ожидается сообщение с именем пакета.
+   Для теста QLoRA используйте CUDA, bitsandbytes и новое задание
+   с --method qlora. Результат должен содержать adapter_config.json
+   и adapter_model.safetensors.

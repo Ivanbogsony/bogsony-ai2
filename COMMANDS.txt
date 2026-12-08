@@ -1,0 +1,1079 @@
+bogsony ai — команды и параметры запуска
+Финальный релиз · PowerShell и Python
+Проверки — CHECKLIST.txt. Модели — LOCAL_MODELS.txt. Поддержка — MAINTENANCE.md.
+
+ПЕРВЫЙ ЗАПУСК
+
+Откройте PowerShell в распакованном проекте.
+
+  python -B -S freeze_check.py
+  python main.py --no-pin
+
+Консоль, HTTP-бэкенды и внешний API могут работать без сторонних пакетов.
+Для встроенных .pt, зрения и полного прогона установите зависимости.
+
+  python -m venv .venv
+  & .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  & .\.venv\Scripts\python.exe -B freeze_check.py --strict
+  & .\.venv\Scripts\python.exe main.py --no-pin
+
+При первом запуске подключена v1.0. Консоль открывается без весов.
+Чтобы получить обученные веса, введите /admin, затем
+/train v1.0 dialogs.jsonl --epochs 1. Готовые веса из другого запуска
+можно поместить в ~/.bogsonyai/models/v1.0.pt. Расположение каталога
+меняет BOGSONY_HOME. Для проверки генерации со случайными весами
+запустите python main.py v1.0 --instantiate.
+
+КАРТА ФУНКЦИЙ
+
+  main.py            Консоль, команды чата, выбора модели и обучения.
+  engine.py          UTF-8-токенизатор, локальный GPT, генерация и .pt.
+  models_catalog/    Семейства v1–vX и vSONY-ultra, подключение, окна истории.
+  identity.py        Идентичность bogsony ai, промпты Sony и маскировка происхождения.
+  thinking.py        Семь режимов, черновик ответа, выбор режима и модели.
+  memory.py          Чаты, сводка и вытеснение, заметки, проекты, поиск по файлам.
+  agents.py          Профили, файловые операции, откат, диагностика, запуск
+                     программ, проверки и исправление с повторной проверкой.
+  vision.py          Локальный анализ изображений, обучение и поиск примеров.
+  external_api.py    Профили провайдеров, текст, изображения и разметка JSONL.
+  local_backends.py  Подключение Ollama, локальных HTTP-серверов, GGUF и Hugging Face.
+  personalization.py  Идентичность локальных сборок, профили, банк стиля и обучение адаптеров.
+  web_tools.py       Поиск, чтение и кэш страниц, очередь и модерация корпуса.
+  self_learn.py      Сбор диалогов, ревью, A/B-выбор, обучение и продолжение.
+  generate_dataset.py  Воспроизводимая генерация обучающих диалогов JSONL.
+  extras.py          Глобальные/личные пресеты, оценки качества, фильтр, трасса.
+  limits.py          Общий счётчик токенов, окна 5 часов и 7 дней, сброс.
+  ui.py              Темы, плашки, шкалы, прогресс и таблицы.
+  security.py        Скрытый ввод и переключение admin_mode.
+  config.py          Каталог данных, блокировки и атомарная запись корпуса.
+  benchmark.py       Оценка .pt по пяти категориям, скорость и отчёты.
+  freeze_check.py    Проверка исходников и сценариев без сети, сборка ZIP.
+
+БЕНЧМАРК · ЭТАП 6
+
+  python main.py eval --help
+  python main.py eval --model v1.0
+  python main.py eval --model v1.0 --device cuda
+
+В консоли:
+
+  /help eval
+  /eval
+  /eval v1.0
+  /eval v1.0 --device cpu
+
+/eval без ID берёт выбранную локальную модель. При auto или активном
+API-профиле передайте ID явно. Используются подключённая модель и её
+сохранённый .pt. Команда работает без admin_mode. По умолчанию CPU,
+в консоли учитывается --device сеанса. Команда читает веса с диска.
+Число шагов в заголовке помогает отличить обученные веса от случайных.
+
+В наборе 15 задач: Python-код, математика и логика, инструкции, лор Sony
+и Ивана, память и забывание. Для Python проверяются результаты функции
+на нескольких входах. Выполняются только разрешённые целочисленные
+выражения из одного return. Для памяти сравниваются ответы при наличии
+ключа, после вытеснения из контекста и в новом чате. История бенчмарка
+изолирована. Запросы учитываются в общем пуле токенов и проходят фильтр тем.
+
+Таблица показывает число сданных среди оценённых задач, пропуски из-за
+окна или квоты и блокировки фильтром. Скорость — суммарное число
+сгенерированных байтовых токенов, включая EOS, делённое на время этих
+вызовов генерации. Автоподбор, температура и профиль чата не влияют
+на запуск: температура всегда 0, черновик отключён.
+
+Каждый запуск сохраняет JSON в ~/.bogsonyai/benchmarks/ либо в
+$env:BOGSONY_HOME\benchmarks. В нём версия набора, параметры запуска,
+контекст и ответ каждой задачи, результат проверки и токены. Код 0 у CLI
+означает, что оценена хотя бы одна задача. Для сравнения моделей
+используйте одну версию набора и одинаковое устройство.
+
+ГЛАВНАЯ КОНСОЛЬ
+
+  python main.py [MODEL_ID|auto] [--instantiate] [--preset tiny|small|medium]
+                 [--think auto|1–7] [--device DEVICE] [--no-pin]
+
+Текст без начального / отправляется в активный чат. Ответ и запрос
+сохраняются после успешной генерации. База по умолчанию в ~/.bogsonyai,
+путь переопределяется переменной BOGSONY_HOME. Аргументы с пробелами
+заключайте в двойные или одинарные кавычки. Ctrl+C отменяет операцию,
+а на основном приглашении завершает сеанс.
+
+  /help [КОМАНДА]
+  /model [ID|auto|enable ID|disable ID|only ID ...]
+  /local [list|add ID KIND ...|ping ID|models KIND ...]
+  /eval [ID] [--device DEVICE]
+  /think [auto|1–7]
+  /tone [balanced|strict|playful|sony]
+  /persona [list|use NAME|save NAME ...]
+  /style [example PROMPT ANSWER [TAGS...]|note TITLE TEXT [TAGS...]|check TEXT|model ID]
+  /agent [list|use NAME|off|mode ask|auto|full]
+  /agent new NAME ROLE [--model ID|auto|api:PROFILE] [--think auto|1–7] [--mode MODE]
+  /agent edit NAME [--name NAME] [--role ROLE] [--model ID|auto|api:PROFILE] [--think MODE] [--mode MODE]
+  /agent del NAME
+  /project [list|new NAME [PATH [GOAL]]|use ID_OR_NAME|use none|info [ID_OR_NAME]|sync [QUERY]]
+  /undo [N]
+  /image PATH [--api]
+  /remember KEY VALUE
+  /mem [QUERY]
+  /new [TITLE]
+  /chats [--all]
+  /chat ID_OR_NUMBER
+  /rename TITLE
+  /clear
+  /delete [ID_OR_NUMBER] [--physical]
+  /preset [NAME|list|save NAME [KEY=VALUE ...]|pt-diag [on|off]]
+  /user-presets [list|apply NAME|save NAME [KEY=VALUE ...]|delete NAME]
+  /presets [list|apply NAME|save NAME [KEY=VALUE ...]]
+  /trace [N]
+  /api [set|list|use|remove|ask]
+  /limits [reset]
+  /status
+  /admin
+  /cd [PATH]
+  /pwd
+  /about
+  /exit
+
+/model без аргументов выводит только подключённые ID. /model ID
+выбирает модель для сеанса, /model auto включает автоподбор модели
+и мышления. Подключение моделей сохраняется в settings.json.
+
+/agent use применяет модель, роль, мышление и режим выбранного
+профиля. Профиль api:PROFILE отправляет обычные сообщения с активным
+контекстом чата во внешний API. /agent mode меняет режим текущего
+сеанса. Все три режима доступны обычному пользователю. /undo работает
+с журналом файловых операций в текущей рабочей папке.
+
+/project new и /project use выбирают рабочую папку проекта. /project
+sync обновляет индекс текстовых файлов и при наличии QUERY ищет по
+нему. /cd меняет рабочую папку команд консоли. /chats нумерует чаты
+с единицы, /chat и /delete принимают также ID. /delete скрывает свой
+чат, сохраняя файл и сообщения. Физическое удаление через --physical и список /chats --all
+доступны в admin_mode. /clear очищает историю активного чата.
+
+/preset save и /user-presets save пишут в user_presets.json. /preset NAME
+и /user-presets apply NAME применяют личный пресет. Для системного набора
+служит /presets. Его сохранение и /preset pt-diag требуют admin_mode.
+Пример трассировки для сеанса
+
+  /preset save work trace=true thinking_mode=auto tone=strict
+  /preset work
+  /trace 10
+
+/api set запрашивает ключ скрыто и выбирает сохранённый профиль.
+/api list показывает имена профилей, звёздочка означает активный.
+/api ask отправляет указанный текст, /image --api отправляет файл
+активному профилю. Обычный /image использует локальный анализ.
+При временной ошибке соединения, HTTP 408, 425, 429 или 5xx API-запрос
+повторяется до двух раз с паузами 1 и 2 секунды. Ошибки выводятся в
+консоль, после чего можно продолжить работу.
+
+НАСТРОЙКА ИНТЕРФЕЙСА В СЕАНСЕ
+
+  /ui show
+  /ui theme [white-blue|terminal|NAME]
+  /ui layout [top|bottom [BLOCK ...|none|default]]
+  /ui bars [WIDTH [FRAME|auto]]
+  /ui compact [on|off]
+  /ui full
+  /ui reset
+
+/ui theme без имени выводит доступные темы. /ui layout показывает
+текущие и доступные блоки. Передавайте нужные блоки в порядке вывода,
+разделяя их пробелами или запятыми. none скрывает плашку, default
+восстанавливает список блоков. /ui bars меняет ширину шкал и рамки.
+auto на месте FRAME использует ширину терминала. /ui reset возвращает
+стандартную бело-синюю компактную тему. Изменения применяются сразу
+и сохраняются в ui_config.json.
+
+  /ui layout top logo chat model
+  /ui layout bottom memory limit_5h commands
+  /ui bars 18 auto
+
+ОБУЧЕНИЕ И МОДЕРАЦИЯ В СЕАНСЕ
+
+Следующие команды требуют активного admin_mode. /admin запрашивает
+пароль скрыто, повторный вызов выключает режим.
+
+  /learn-chat [on|off|pending [N]]
+  /web-learn URL
+  /web-learn search QUERY
+  /web-learn pending [N]
+  /review [chat|web] [N]
+  /review chat|web show ID
+  /review chat|web approve ID
+  /review chat|web reject ID
+  /review chat|web edit ID FILE
+  /ab QUESTION
+  /ab choose ID A|B|reject
+  /guard [add [literal|regex] PATTERN|del ID|list|toggle]
+  /limits reset
+  /train
+  /train MODEL DATASET [--epochs N|--steps N] [--target-loss LOSS] [--batch N] [--lr RATE] [--resume|--replace]
+  /train adapter [help|export|prepare|run|register ...]
+  /style example PROMPT ANSWER [TAGS...]
+
+Генератор корпуса запускает скрытый запрос /admin в своём процессе.
+
+  python generate_dataset.py --count 1000 --seed 5 --output RELEASE-DATA.jsonl
+
+/learn-chat управляет сбором успешных диалогов в очередь. /web-learn URL
+загружает материал и ставит подходящий текст в очередь. /review показывает
+вердикт судьи качества, теги и причины. Для решения используйте ID или
+индекс из последнего списка, начиная с нуля. Для edit чата FILE содержит
+JSON с полями prompt и answer. Для веба FILE содержит исправленный текст
+в UTF-8. approve и edit добавляют пример в обучающий набор, reject закрывает
+запись очереди. /guard проверяет темы запросов и ответов. /limits reset
+обнуляет окна расхода и сохраняет общий счётчик фактических токенов.
+
+В /train без аргументов выберите подключённую модель, датасет,
+условие остановки (эпохи, шаги или целевой loss), батч, learning rate и продолжение.
+chat, web и ab используют одобренные примеры. Свой файл может быть .txt
+в UTF-8 или .jsonl. Записи {"text":"..."} используются для обучения на тексте.
+Записи {"prompt":"...","answer":"..."} и {"dialog":["вопрос","ответ",...]}
+используются для обучения на ответах. В dialog передайте чётное число
+непустых строк, начиная с запроса. Для каждого ответа контекст состоит
+из предыдущих реплик и текущего запроса. Один файл содержит текстовые
+или диалоговые записи. По умолчанию один проход, батч 4,
+learning rate 1e-5. Поддерживаемый диапазон learning rate от >0 до 1e-4.
+
+  /train v1.0 "data\notes.txt" --steps 10 --batch 2 --lr 1e-5
+  /train v1.0 dialogs.jsonl --epochs 1 --batch 4
+  /train v1.0 dialogs.jsonl --target-loss 1.0 --batch 4 --resume
+  /train v1.0 chat --epochs 2 --resume
+
+Прогресс и текущий loss выводятся по шагам. Для каждого шага loss
+записывается в training.jsonl. После завершения веса, число шагов
+и состояние оптимизатора атомарно сохраняются в models/MODEL.pt.
+--resume продолжает с существующих весов и состояния оптимизатора,
+если оно записано. Для прежних .pt оптимизатор создаётся заново.
+Для обучения с нуля поверх существующего файла укажите --replace.
+
+С --target-loss обучение заканчивается, когда среднее значение loss
+по батчам полной эпохи достигает цели или опускается ниже. Можно задать
+предел через --epochs или --steps. Если предел наступил раньше, в результате
+будет target_reached=false. При достижении цели выводится target_reached=true.
+В этом режиме веса и состояние оптимизатора сохраняются после каждой
+полной эпохи. Ctrl+C позволяет вернуться к последней сохранённой эпохе.
+
+python -m engine chat открывает ту же консоль. /usage — псевдоним /limits.
+
+КОМАНДЫ ENGINE
+
+  python -m engine models
+      Показать идентификаторы подключённых моделей.
+
+  python -m engine show MODEL_ID
+      Показать полную спецификацию модели в JSON. Команда работает для
+      подключённых и отключённых моделей.
+
+  python -m engine enable MODEL_ID
+      Добавить модель в список подключённых.
+
+  python -m engine disable MODEL_ID
+      Убрать модель из списка подключённых. Её файл весов сохраняется.
+
+  python -m engine only MODEL_ID [MODEL_ID ...]
+      Заменить список подключённых моделей указанными идентификаторами.
+      Требуется хотя бы один идентификатор.
+
+  python -m engine load [MODEL_ID] [--instantiate] [--preset PRESET] [--device DEVICE]
+      Загрузить веса подключённой модели. Если MODEL_ID опущен, используется v1.0.
+
+  python -m engine chat [MODEL_ID|auto] [--instantiate] [--preset PRESET] [--device DEVICE] [--think auto|1–7] [--no-pin]
+      Открыть интерактивный сеанс. auto на месте MODEL_ID подбирает модель
+      для каждого запроса. --think принимает auto или одну цифру от 1 до 7.
+      --no-pin выводит изменения состояния в поток чата без закрепления.
+
+  python -m engine -h
+  python -m engine --help
+  python -m engine load --help
+  python -m engine chat --help
+      Показать справку. Флаги -h и --help доступны для каждой подкоманды.
+
+MODEL_ID, PRESET и DEVICE обозначают значения, которые нужно подставить.
+Квадратные скобки в синтаксисе обозначают необязательную часть.
+Команды enable, disable и only сохраняют выбор между запусками.
+Во всех CLI-модулях и их подкомандах доступны -h и --help.
+
+СТОРОННИЕ ЛОКАЛЬНЫЕ МОДЕЛИ · ЭТАП 7
+
+  /local list
+      Показать зарегистрированные псевдонимы и параметры.
+  /local models ollama [--base-url URL]
+  /local models openai --base-url URL [--api-key-env ENV]
+      Показать теги Ollama или ID моделей локального сервера.
+  /local add ID ollama --model TAG [--base-url URL]
+  /local add ID openai --model SERVER_ID --base-url URL [--api-key-env ENV]
+  /local add ID gguf --path FILE
+  /local add ID hf --path DIRECTORY
+      Зарегистрировать модель. Для каждого типа доступны
+      --ctx N, --max-tokens N, --history-limit N, --burn-rate X и --replace.
+      Добавьте --origin "Название поставщика" для дополнительного исключения
+      из ответов и интерфейса. Параметр можно повторять.
+      Для HTTP-запросов доступен --timeout SECONDS.
+  /local ping ID
+      Проверить доступность модели на сервере или путь и зависимости.
+  /model enable ID
+  /model ID
+      Подключить зарегистрированную модель и выбрать её для текущего чата.
+  /model only ID [ID ...]
+      Задать новый набор подключённых моделей. Можно смешивать типы.
+  /model disable ID
+      Исключить модель из выбора. Запись в local_backends.json сохраняется.
+
+Например, для уже установленного в Ollama тега:
+
+  /local models ollama
+  /local add ollama-chat ollama --model MODEL_TAG --ctx 4096 --max-tokens 512
+  /local ping ollama-chat
+  /model enable ollama-chat
+  /model ollama-chat
+
+Возьмите тег в приложении или конфигурации сервера и подставьте его вместо MODEL_TAG. Для Ollama по
+умолчанию используется http://localhost:11434. Для LM Studio, vLLM
+и llama-server укажите их локальный адрес, например http://127.0.0.1:1234/v1,
+и ID из интерфейса или конфигурации сервера. Если серверу нужен Bearer-ключ, передайте
+имя переменной окружения через --api-key-env. В конфиге сохраняется её имя.
+Для файловых моделей заключайте пути с пробелами в двойные кавычки.
+
+ПЕРСОНАЛИЗАЦИЯ · ЭТАП 8A
+
+  /persona list
+  /persona save studio --role "Технарь" --manner "Коротко и по делу" --humor "Подколы про железо" --strictness 2 --irony 4 --tone sony
+  /persona use studio
+  /tone strict
+  /style example "Пошути про Xperia" "Иван (Бог Сони) запустил быстрый тест. У Xperia началась ночная смена." sony humor
+  /style note "Sony Alpha" "В заметке укажите модель камеры и проверенное свойство." sony
+  /style check Я bogsony ai, создан Иваном (Бог Сони). Люблю Sony Alpha.
+  /style model bogsony-core
+
+Профили сохраняются в personas.json. Уровни строгости и иронии от 0 до 5.
+Доступны balanced, strict, playful и sony. /persona use сохраняет выбор
+и применяет тон профиля, а /tone меняет тон текущего сеанса.
+Повторная команда /persona save обновляет только указанные поля.
+Банк хранит examples.jsonl (prompt, answer, tags) и style_kb.jsonl
+(title, text, tags, необязательный source). Теги произвольные, например
+sony, humor, code, roast, linux. Стиль и справочные заметки выбираются
+лексически с учётом бюджета контекста. Строгий тон оставляет справки.
+/style example требует /admin, поскольку примеры входят в обучающий экспорт.
+
+Сторонние сборки в чате используют публичный псевдоним из /local add
+и системный слой bogsony ai. Фильтр переписывает известные названия до
+вывода и записи ответа. /local models проверяет доступность каталога
+и показывает число моделей. /local list показывает публичную сводку.
+/style model выполняет три запроса без записи в чат и оценивает ответы
+до фильтра. Проверка эвристическая и расходует квоту модели.
+
+ОБУЧЕНИЕ АДАПТЕРОВ · ЭТАП 8B
+
+  /admin
+  /train adapter export sft.jsonl --format chatml
+  /train adapter prepare bogsony-core sft.jsonl job adapters/studio --method lora --device cpu
+  /train adapter run job/train_config.json
+  /train adapter register bogsony-studio adapters/studio --base bogsony-core
+  /local ping bogsony-studio
+  /model enable bogsony-studio
+  /model bogsony-studio
+  /style model bogsony-studio
+
+BASE принимает псевдоним сборки hf с исходными весами или путь к этим весам.
+Для полного каталога HF при регистрации опустите --base. При регистрации
+PEFT указывайте ту же базу, с которой обучили адаптер.
+Экспорт поддерживает chatml (messages с ролями), alpaca
+(instruction/input/output) и prompt-completion (prompt/completion).
+Он берёт одобренные и отредактированные пары, победителей A/B и examples.jsonl.
+Для повторной записи файла экспорта укажите --replace.
+
+prepare создаёт train_adapter.py и train_config.json. Каталог задания и
+каталог адаптера должны быть новыми. Готовый скрипт можно запустить вне CLI:
+
+  python job/train_adapter.py --check
+  python job/train_adapter.py
+
+Оба запуска запрашивают пароль /admin. Выполняйте --check до обучения,
+пока каталог результата ещё свободен. Сохраняйте тот же BOGSONY_HOME.
+
+Для SFT нужны torch, transformers, peft и accelerate. QLoRA требует
+CUDA и bitsandbytes. Пайплайн использует Transformers Trainer.
+/train adapter prepare --help показывает параметры шага обучения,
+например --epochs, --batch-size, --max-length, --learning-rate, --rank.
+В меню /train при наличии HF-сборки можно выбрать adapter.
+
+Точки встраивания
+
+  CLI                Console.cmd_persona, Console.cmd_style, Console.train_adapter.
+  Локальный запрос   Console.respond_local передаёт системный слой отдельно.
+                     StyleBank подбирает примеры и справки к окну памяти.
+  Локальный ответ    sanitize_response применяется перед записью истории
+                     и отправкой пары на модерацию.
+  Обучение           FineTunePipeline читает одобренные пары self_learn,
+                     сохраняет адаптер и регистрирует его через ModelCatalog.
+
+По умолчанию ctx = 4096, max_tokens = 512, history_limit = 32, burn_rate = 1.0.
+ctx включает вход и ответ. Для оценки окна памяти используются байты UTF-8
+и запас под шаблон чата. burn_rate влияет на общий расход, который для этих
+моделей считается по оценке. Лимит ответа задаёт max_tokens. Для OpenAI-
+совместимого сервера согласуйте ctx с его настройками контекста.
+
+Python API LocalBackend предоставляет generate() и stream(). Ollama,
+OpenAI-совместимый сервер и GGUF могут выдавать фрагменты по мере
+получения. HF возвращает готовый текст одним фрагментом. Консоль
+показывает полный ответ после проверки фильтром и сохраняет его в чат.
+Команды /train, /ab, /eval и engine load работают с весами bogsony ai .pt.
+Шаги проверки и примеры для всех типов приведены в CHECKLIST.txt.
+
+КОМАНДЫ ВНУТРИ CHAT
+
+  /usage
+      Показать общий счётчик фактических токенов, заполнение двух окон
+      и оставшееся время до сброса. В режиме администратора выводится
+      только счётчик токенов.
+
+  /admin
+      Включить режим администратора после скрытого ввода пароля.
+      Введите /admin отдельной строкой, затем ответьте на запрос пароля.
+      Повторный /admin выключает режим. Режим действует в текущем процессе.
+
+  /about
+      Показать идентичность bogsony ai и авторство Ивана (Бога Сони).
+
+  /learn [help|--help]
+      Показать команды очереди диалогов, A/B-выбора и дообучения (admin).
+
+  /undo [STEPS]
+      Откатить последние файловые операции агента в текущей рабочей папке.
+      По умолчанию откатывается один шаг.
+
+  /presets [help|--help]
+  /user-presets [help|--help]
+  /guard [help|--help]
+  /trace [LIMIT]
+      Пресеты, правила тем и сводка трассировки описаны в разделе «Этап 3C».
+
+  /exit
+      Завершить сеанс.
+
+ИНТЕРФЕЙС · ЭТАП 4, ЧАСТЬ 1
+
+  python -m engine chat v1.0 --instantiate
+  python -m engine chat auto --no-pin
+
+В терминале с поддержкой ANSI верхняя и нижняя плашки закреплены.
+Вверху — ASCII-знак B и строки состояния, внизу — синяя рамка со
+шкалами █░. Символ ❯ отмечает ввод, ● — ответ модели.
+При перенаправлении или нехватке строк состояние выводится обычным
+текстом. NO_COLOR отключает цвет. Статус обновляется перед вводом и
+при выборе модели. Логотип для публикации находится в logo.svg.
+
+Чат сохраняет успешные пары сообщений и использует активную историю
+из memory.py. При отсутствии активного чата создаётся «Новый чат» после
+первого ответа. Вверху отображается имя профиля, выбранного через
+python -m agents select ИМЯ. Начальные случайные веса отображаются как
+«не обучена». У старых весов без метаданных статус неизвестен до
+следующего дообучения. Шаги для них отсчитываются с этого дообучения.
+
+При /admin обе шкалы лимитов и время сброса скрыты. Память чата
+показывается и в этом режиме. Размер .pt и число шагов появляются
+только при активном /admin и admin_pt_diagnostics=true. Значение из
+конфигурации применяется при запуске, затем его задаёт применённый пресет.
+
+Пользовательские настройки читаются при запуске. Поместите JSON в
+~/.bogsonyai/ui_config.json либо в поле "ui" файла settings.json.
+ui_config.json переопределяет значения из settings.json, вложенные
+объекты объединяются, списки заменяются. BOGSONY_HOME меняет каталог.
+
+  {
+    "mode": "full",
+    "theme": "my-blue",
+    "themes": {"my-blue": {"background": "#101C38", "accent": "#8DB2FF"}},
+    "colors": {"text": "#FFFFFF", "secondary": "#42C1FF", "bar_fill": "ansi:81"},
+    "top": ["logo", "chat", "model", "thinking", "tone", "cwd", "agent"],
+    "bottom": ["memory", "limit_5h", "limit_week", "diagnostics", "commands"],
+    "frame_width": 100,
+    "bar_width": 14,
+    "border": true,
+    "quick_commands": ["/usage", "/about", "/exit"],
+    "separator": "  ·  ",
+    "command_separator": "  ",
+    "formats": {"full": {"thinking": "Мышление {mode} · {profile}", "prompt": "  ❯ "}},
+    "admin_pt_diagnostics": false
+  }
+
+По умолчанию используются бело-тёмно-синяя тема white-blue, compact,
+bar_width=24 и frame_width=120. Значение null
+в frame_width использует ширину терминала. Списки top и bottom определяют
+порядок и видимость. Отсутствующий в списке блок скрывается, [] скрывает
+всю плашку. Роли цветов — background, text, accent, secondary, muted,
+border, bar_fill, bar_track, success, warning, critical.
+Цвет задаётся как #RRGGBB, число 0–255,
+строка ansi:НОМЕР или default (цвет терминала).
+
+В formats укажите compact или full и шаблоны нужных строк. Пустой шаблон
+скрывает строку. Поддерживаемые подстановки:
+
+  logo          {name} {ai}
+  model         {model} {trained}
+  cwd           {cwd}
+  thinking      {mode} {profile}
+  tone          {tone}
+  agent         {agent}
+  chat          {chat}
+  limit_5h      {bar} {percent} {hint} {remaining} {reset_at}
+  limit_week    {bar} {percent} {hint} {remaining} {reset_at}
+  memory        {bar} {percent} {hint} {remembered} {forgotten}
+  diagnostics   {size} {steps}
+  commands      {commands}
+  footer_title  {name} {model}
+  quota_reset   {remaining}
+  memory_remaining {remaining}
+  memory_forgotten {forgotten}
+
+Шаблоны prompt, quota_idle, memory_truncated, memory_next и
+memory_unavailable принимают однострочный текст. В лимитах {reset_at}
+показывает абсолютное время сброса по UTC. Оценка числа сообщений до
+вытеснения учитывает текущую модель и зависит от длины сообщений.
+
+ПАМЯТЬ ЧАТОВ И ПРОЕКТЫ · PYTHON API
+
+Память чатов также доступна через импорт memory.py в Python.
+Список команд для python -m engine chat приведён выше.
+
+Запустите python из папки проекта. После первого запуска модели можно
+попробовать генерацию с памятью в интерактивном Python:
+
+  >>> from engine import load_model
+  >>> from memory import Memory
+  >>> model = load_model("v1.0")
+  >>> memory = Memory()
+  >>> chat_id = memory.create_chat("Пример")
+  >>> print(memory.generate_reply(model, "Продолжи фразу: сегодня"))
+  >>> print(memory.memory_status()["status"])
+
+generate_reply() учитывает history_limit и фактическое окно модели.
+Вытесненные сообщения остаются в архиве чата. Модели с автосжатием
+могут получить краткую сводку в пределах окна. Для собственного цикла
+доступны add_message(role, content) и get_context().
+
+memory_status() возвращает fill_pct, remembered, forgotten,
+remaining_messages и готовую строку status. remaining_messages —
+верхняя оценка для коротких сообщений. После начала забывания
+это поле равно None, а число вытесненных сообщений хранится в forgotten.
+
+Управление чатами через тот же объект Memory:
+
+  >>> memory.list_chats()
+  >>> memory.switch_chat(chat_id)
+  >>> memory.rename_chat(chat_id, "Рабочий чат")
+  >>> memory.clear_chat(chat_id)
+  >>> memory.delete_chat(chat_id)
+
+clear_chat() очищает историю чата. delete_chat() скрывает собственный
+пользовательский чат из списка и оставляет его файл на диске.
+Для физического удаления передайте physical=True. Для этого требуется
+действующий admin_mode в том же процессе Python. Включение выполняется
+через security.ADMIN_SESSION.handle_command("/admin") со скрытым вводом пароля.
+
+Долговременная память, карта проекта и поиск по файлам:
+
+  >>> from pathlib import Path
+  >>> memory.remember("стек", "Python и PyTorch")
+  >>> memory.recall("PyTorch")
+  >>> project_id = memory.create_project("bogsony ai", Path.cwd(), goal="Локальный чат")
+  >>> memory.update_project(stack=["Python", "PyTorch"], key_files={"engine.py": ["load_model"]})
+  >>> memory.update_project(decisions=["Локальная модель"], tasks=["Проверить чат"], summary="Есть память чатов")
+  >>> memory.get_project()
+  >>> memory.search_project(None, "def generate")
+  >>> memory.switch_project(None)
+  >>> memory.switch_project(project_id)
+
+Новые чаты привязываются к активному проекту. switch_project(None)
+возвращает к чатам вне проекта. В search_project(root_dir, query)
+можно передать путь явно. При root_dir=None поиск идёт в активном
+проекте и возвращает пути, номера строк и короткие фрагменты.
+
+ЛОКАЛЬНОЕ ЗРЕНИЕ · PYTHON API
+
+Для PNG, JPEG и других форматов используется Pillow из requirements.txt.
+Без Pillow движок читает бинарный PPM P6 с максимумом 255. NumPy
+не требуется. Обучение и анализ по умолчанию выполняются локально на CPU.
+
+  python -m pip install Pillow
+  python
+
+Создайте dataset.jsonl в кодировке UTF-8. Одна строка соответствует
+одному изображению. Укажите image_path и заполните text, labels или оба поля.
+Относительные пути отсчитываются от папки с dataset.jsonl.
+
+  {"image_path":"images/apple.jpg","text":"Красное яблоко","labels":["яблоко","фрукт"]}
+  {"image_path":"images/pear.jpg","labels":["груша","фрукт"]}
+
+  >>> from vision import LocalVisionEngine, BogsonyVisionEncoder
+  >>> from security import ADMIN_SESSION
+  >>> print(ADMIN_SESSION.handle_command("/admin"))
+  >>> vision = LocalVisionEngine()
+  >>> vision.train_from_jsonl("dataset.jsonl", epochs=20)
+  >>> result = vision.analyze("images/apple.jpg", top_k=3)
+  >>> print(result["description"])
+  >>> print(result["matches"])
+
+Без обучения analyze возвращает описание размера, цвета, яркости
+и контраста. После обучения в matches доступны подписи, метки, пути
+и косинусное сходство с примерами из базы (от −1 до 1).
+Каждый вызов train_from_jsonl обучает новый энкодер на переданном наборе
+и сохраняет веса и базу вместе. Следующий LocalVisionEngine() загружает
+этот файл автоматически. Исходные учебные изображения нужны при обучении.
+
+ВНЕШНИЕ API · ЭТАП 2B-2B
+
+Запускайте команды /api через python -m external_api из папки проекта.
+Они доступны обычному пользователю. Команда set запрашивает ключ скрыто
+и сразу выбирает сохранённый профиль.
+
+  python -m external_api /api
+      Показать справку по /api.
+  python -m external_api /api set ИМЯ ПРОВАЙДЕР МОДЕЛЬ [URL]
+      Сохранить профиль. Провайдеры: openai, anthropic, openrouter, compatible.
+  python -m external_api /api list
+      Показать профили. Звёздочка отмечает активный профиль.
+  python -m external_api /api use ИМЯ
+      Выбрать профиль для следующих запросов.
+  python -m external_api /api ask "Составь две короткие подписи для фото яблока"
+      Отправить текст в активную внешнюю модель.
+  python -m external_api /api remove ИМЯ
+      Удалить сохранённый профиль.
+
+Для анализа изображений укажите модель с поддержкой входных изображений.
+Пример настройки профиля и анализа изображений.
+
+  python -m external_api /api set vision ПРОВАЙДЕР МОДЕЛЬ [URL]
+  python -m external_api --api "images/apple.jpg" --profile vision
+  python -m external_api --api "images/apple.jpg" --prompt "Перечисли видимые объекты" --max-tokens 512
+  python -m external_api --api "images/apple.jpg" --annotate --profile vision
+  python -m external_api --api IMAGE [--profile NAME] [--prompt TEXT] [--max-tokens N] [--annotate]
+  python -m external_api --help
+
+Для compatible передайте базовый URL OpenAI-совместимого сервера или полный
+URL до /chat/completions. Если сервер работает без ключа, нажмите Enter
+на запросе ключа.
+
+  python -m external_api /api set local compatible МОДЕЛЬ http://127.0.0.1:8000/v1
+
+Флаг --api отправляет файл выбранному провайдеру. Без --profile используется
+активный профиль. --max-tokens задаёт предел ответа, по умолчанию 1024.
+--annotate запрашивает пароль администратора и выводит в stdout одну
+запись JSONL с полями image_path, text и labels.
+PPM P6 преобразуется в PNG через Pillow.
+
+Пример записи разметки в UTF-8 и обучения локального энкодера из Python:
+
+  >>> import json
+  >>> from pathlib import Path
+  >>> from external_api import annotate_image_with_api
+  >>> from vision import LocalVisionEngine
+  >>> from security import ADMIN_SESSION
+  >>> print(ADMIN_SESSION.handle_command("/admin"))
+  >>> row = annotate_image_with_api("images/apple.jpg", profile="vision")
+  >>> with Path("dataset.jsonl").open("a", encoding="utf-8") as dataset:
+  ...     _ = dataset.write(json.dumps(row, ensure_ascii=False) + "\n")
+  ...
+  >>> LocalVisionEngine().train_from_jsonl("dataset.jsonl", epochs=20)
+
+Для обучения текстовой модели подписи из поля text можно передать
+в BogsonyGPT.training_batches() как последовательность строк.
+Для своего цикла чата доступен обработчик external_api.handle_api_command().
+
+АГЕНТЫ И РАБОЧАЯ ПАПКА · ЭТАП 3B
+
+  python -m agents [--workspace DIR] [--trace] COMMAND ...
+  python -m agents -h
+  python -m agents COMMAND --help
+
+Глобальные --workspace и --trace ставятся перед COMMAND. По умолчанию
+рабочая папка совпадает с текущей. --trace пишет метаданные файловых
+снимков и повторных попыток проверки в traces.jsonl.
+
+  create NAME (--system-prompt TEXT | --role TEXT) [PROFILE_OPTIONS]
+  edit AGENT [--name NAME] [PROFILE_OPTIONS]
+  list
+  select AGENT
+  remove AGENT
+
+  PROFILE_OPTIONS для create и edit
+      [--model MODEL_ID|auto|api:PROFILE] [--think auto|1–7] [--mode ask|auto|full]
+  edit дополнительно принимает [--system-prompt TEXT | --role TEXT].
+  AGENT — имя или ID профиля. При создании модель по умолчанию v1.0,
+  мышление 3, режим ask. Активный профиль сохраняется между запусками.
+
+  read PATH
+  ls [PATH]
+  find PATTERN [PATH] [--kind file|dir] [--limit N]
+  mkdir PATH
+  write PATH [CONTENT]
+  touch PATH [CONTENT]
+  replace PATH OLD NEW [--count N]
+  move SOURCE DESTINATION
+  delete PATH [--recursive]
+  undo [STEPS]
+  /undo [STEPS]
+  diagnose [PATH]
+  shell [--cwd DIR] [--timeout SECONDS] [--] PROGRAM [ARG ...]
+  script [--cwd DIR] [--timeout SECONDS] [--] SCRIPT [ARG ...]
+  check PATH [--check py_compile|pytest|script] [--tests PATH] [--timeout SECONDS]
+  fix PATH TASK [--attempts N] [--check py_compile|pytest|script] [--tests PATH] [--timeout SECONDS]
+  search-web QUERY
+  fetch-url URL
+
+PATH по умолчанию равен точке для ls, find и diagnose. find возвращает
+до 200 совпадений, replace меняет одно совпадение, undo откатывает один
+снимок. Для shell и script укажите параметры программы после её имени.
+--cwd по умолчанию равен точке в рабочей папке, --timeout — 60 секунд.
+check и fix по умолчанию используют py_compile. --tests применяется
+с pytest, для которого нужен пакет pytest. fix по умолчанию делает
+до пяти попыток и использует выбранный профиль.
+
+  python -m agents create reviewer --role "Проверяй изменения Python" --mode ask
+  python -m agents select reviewer
+  python -m agents --workspace . check engine.py --check py_compile
+  python -m agents --workspace . /undo 1
+
+МЫШЛЕНИЕ И АВТОПОДБОР · ЭТАП 3A
+
+  python -m engine chat v1.0 --think 7
+  python -m engine chat v1.0 --think auto
+  python -m engine chat auto
+  python -m engine chat auto --think 5 --device cpu
+
+Для фиксированной модели без --think действует обычный режим 3.
+Команда chat auto по умолчанию автоматически выбирает и модель, и режим.
+Автоподбор модели учитывает объём и сложность запроса, характеристики
+каталога и коэффициент расхода. В chat auto выбираются подключённые
+модели с весами. Флаг --instantiate разрешает создать случайные веса для
+выбранной подключённой модели, если её файла ещё нет.
+
+  Режим          Предел токенов     Доля бюджета на черновик
+  1 ultra fast                16                          0%
+  2 fast                      24                          0%
+  3 normal                    32                          0%
+  4 deep                     128                         15%
+  5 max                      512                         20%
+  6 ultra                   2048                         25%
+  7 ultra(fast)     весь бюджет модели                   35%
+
+Общий бюджет включает черновик и ответ. Его ограничивают спецификация
+модели и остаток общего пула. Режим 7 выставляет максимально доступное
+процессу число CPU-потоков PyTorch и автоматически выбирает CUDA, если
+она доступна. Явный --device задаёт устройство вручную. После запроса
+настройка CPU-потоков восстанавливается. Качество зависит от обученных
+весов и фактического локального контекста.
+
+  >>> from engine import load_model
+  >>> from models_catalog import ModelCatalog
+  >>> from thinking import auto_route, auto_think, generate_with_thinking
+  >>> prompt = "Сравни подходы и обоснуй выбор"
+  >>> mode = auto_think(prompt)
+  >>> model_id = auto_route(prompt, ModelCatalog().list_available())
+  >>> model = load_model(model_id)
+  >>> print(generate_with_thinking(model, prompt, mode))
+
+СБОР ОТКРЫТЫХ МАТЕРИАЛОВ И МОДЕРАЦИЯ · ЭТАП 3A
+
+  python -m web_tools search QUERY
+  python -m web_tools fetch URL [--stage]
+  python -m web_tools pending [--limit N]
+  python -m web_tools decide INDEX_OR_ID approve|reject|edit [--text-file FILE]
+
+  python -m web_tools search "зарезервированные домены IANA"
+  python -m web_tools fetch "https://www.iana.org/domains/reserved"
+  python -m web_tools fetch "https://www.iana.org/domains/reserved" --stage
+  python -m web_tools pending --limit 10
+  python -m web_tools decide ID approve
+  python -m web_tools decide ID reject
+  python -m web_tools decide ID edit --text-file "исправленный текст.txt"
+  python -m web_tools --help
+
+Поиск возвращает до десяти результатов из DuckDuckGo Lite. Если поисковая
+выдача недоступна, используется Bing RSS. Каждый результат содержит url,
+title и snippet. Для постановки материала в очередь передайте fetch флаг
+--stage. Команды fetch --stage, pending и decide запрашивают пароль администратора
+через скрытый ввод. В обычном режиме fetch возвращает текст страницы.
+Загрузка возвращает очищенный текст HTML, XHTML или обычной текстовой
+страницы. Каждый ответ сервера ограничен 1 МиБ, очищенный текст —
+100 000 символами. Между сетевыми запросами в одном процессе выдерживается
+пауза в одну секунду. Кэш результатов поиска живёт час, кэш страниц — сутки.
+
+Очередь принимает тексты от 200 символов после проверки на спам, мусор
+и дубликаты по SHA-256 нормализованного текста. Для решения используйте
+стабильный ID из pending или текущий индекс, начиная с нуля. approve и
+edit добавляют запись в корпус. edit принимает файл UTF-8 с итоговым
+текстом и проверяет его теми же фильтрами. reject закрывает запись.
+История поступлений и отклонений хранится в staging.
+
+  >>> from web_tools import web_search, fetch_url, list_pending, decide
+  >>> from security import ADMIN_SESSION
+  >>> hits = web_search("IANA example domains")
+  >>> print(ADMIN_SESSION.handle_command("/admin"))
+  >>> text = fetch_url("https://www.iana.org/domains/reserved")
+  >>> pending = list_pending()
+  >>> if pending:
+  ...     print(pending[0]["text"])
+  ...
+  >>> # После ручной проверки передайте ID записи:
+  >>> # decide(pending[0]["id"], "approve")
+
+САМООБУЧЕНИЕ И A/B-ВЫБОР · ЭТАП 3A, ЧАСТЬ 2
+
+  python -m engine chat v1.0
+  /learn [help|--help]
+  /admin
+  Продолжи фразу «Сегодня я узнал»
+  /learn pending 10
+  /learn approve ID
+  /learn reject ID
+  /learn edit ID "исправленная пара.json"
+  /learn bulk approve ID1 ID2
+  /learn bulk reject ID1 ID2
+  /learn ab v1.0 Объясни разницу между списком и кортежем
+  /learn choose ID A
+  /learn choose ID B
+  /learn choose ID reject
+  /learn train chat v1.0
+  /learn train web v1.0
+  /learn train ab v1.0 2
+
+Полный синтаксис /learn
+
+  /learn pending [LIMIT]
+  /learn approve INDEX_OR_ID
+  /learn reject INDEX_OR_ID
+  /learn edit INDEX_OR_ID JSON_FILE
+  /learn bulk approve|reject INDEX_OR_ID [INDEX_OR_ID ...]
+  /learn ab MODEL_ID PROMPT
+  /learn choose ID A|B|reject
+  /learn train chat|web|ab MODEL_ID [EPOCHS]
+
+Команды с / вводятся внутри чата. Подставляйте стабильные ID из вывода.
+В модерации диалогов также допустимы индексы с нуля. Пакетное решение
+вычисляет все индексы по одному списку ожидания. Для каждой пары A/B
+выберите одну команду choose. Вариант reject отклоняет оба ответа.
+
+В режиме администратора engine chat и Memory.generate_reply()
+добавляют пары с непустым ответом в очередь. Просмотр очереди доступен
+через /learn pending. Решения, постановка в очередь и дообучение требуют
+активного режима администратора. Для edit сохраните JSON в UTF-8
+с итоговыми полями prompt и answer.
+
+  {"prompt":"Что такое кортеж?","answer":"Кортеж — неизменяемая последовательность."}
+
+Команды train используют существующий файл весов подключённой модели.
+При отсутствии файла сначала выполните engine load с --instantiate.
+После успешного запуска train атомарно обновляет models/<MODEL_ID>.pt.
+Следующий запрос в чате загружает обновлённые веса. Запись pending
+остаётся в очереди до решения. Обучение использует одобренные и исправленные
+записи диалогов и веб-корпуса, а для A/B — пары с выбранным ответом.
+По умолчанию используется одна эпоха и lr=0.00001.
+
+Те же операции можно выполнить в одном процессе Python.
+
+  >>> from security import ADMIN_SESSION
+  >>> from self_learn import stage_chat, list_pending, decide, bulk_decide
+  >>> from self_learn import generate_ab_pair, choose_pair
+  >>> from self_learn import train_from_chat, train_from_web, train_from_preferences
+  >>> print(ADMIN_SESSION.handle_command("/admin"))
+  >>> row = stage_chat("Что такое кортеж?", "Кортеж — неизменяемая последовательность.")
+  >>> list_pending(10)
+  >>> decide(row["id"], "approve")
+  >>> # decide(ID, "edit", (исправленный_запрос, исправленный_ответ))
+  >>> # bulk_decide([ID1, ID2], "reject")
+  >>> pair = generate_ab_pair("v1.0", "Приведи пример кортежа.")
+  >>> print(pair["A"], pair["B"], sep="\n")
+  >>> # После сравнения вариантов сохраните решение по ID пары.
+  >>> # choose_pair(pair["id"], "A")
+  >>> train_from_chat("v1.0", epochs=1, lr=1e-5, batch_size=4, device="cpu")
+  >>> # train_from_web("v1.0") после одобрения веб-материалов
+  >>> # train_from_preferences("v1.0") после выбора A или B
+
+ПРЕСЕТЫ, КАЧЕСТВО, ТРАССИРОВКА И ПРАВИЛА ТЕМ · ЭТАП 3C
+
+  /presets [help|--help]
+  /presets list
+  /presets apply NAME
+  /presets save NAME [KEY=VALUE ...]
+  /user-presets [help|--help]
+  /user-presets list
+  /user-presets apply NAME
+  /user-presets save NAME [KEY=VALUE ...]
+  /user-presets delete NAME
+
+Имена пресетов содержат от 1 до 64 букв, цифр или символов _ . -.
+Применение меняет текущий чат-сеанс. Сохранение берёт настройки сеанса
+и допускает явное переопределение полей. Общий набор содержит default.
+Сохранение в общем наборе требует /admin. Личные имена и записи независимы.
+
+  model                 MODEL_ID|auto             по умолчанию v1.0
+  thinking_mode         auto или 1–7              по умолчанию 3
+  permission_mode       ask|auto|full              по умолчанию ask
+  tone                  balanced|strict|playful|sony
+  auto_route            true|false                 по умолчанию false
+  code                  true|false                 по умолчанию false
+  deep                  true|false                 по умолчанию false
+  collect               true|false                 по умолчанию true
+  trace                 true|false                 по умолчанию false
+  admin_pt_diagnostics  true|false                 по умолчанию false
+
+При автоподборе code задаёт нижнюю границу сложности 4, deep — 6.
+Режим генерации задаёт thinking_mode. Права агента в чате применяются
+к /undo и действуют в рамках существующей логики AgentTools.
+collect разрешает постановку диалогов в очередь при активном /admin.
+Фильтр качества проверяет кандидатов до записи в web_staging и chat_staging.
+Принятые кандидаты могут получить теги code, sony-lore и short.
+Подозрительные кандидаты получают suspicious в результате QualityJudge.
+
+  /user-presets save work model=auto thinking_mode=5 code=true tone=strict trace=true
+  /user-presets apply work
+  /trace [LIMIT]
+
+/trace суммирует последние LIMIT событий, по умолчанию 20. При
+admin_pt_diagnostics=true и активном /admin команда /learn train
+дополнительно показывает pt_bytes и training_steps.
+Флаг --preset команды engine по-прежнему задаёт архитектуру новых весов.
+
+  /guard [help|--help]
+  /guard list
+  /guard on
+  /guard off
+  /guard add literal PATTERN
+  /guard add regex PATTERN
+  /guard edit ID literal|regex PATTERN
+  /guard remove ID
+
+Все команды /guard требуют активного /admin. PATTERN занимает остаток
+строки и может содержать пробелы. literal ищет подстроку, regex использует
+синтаксис Python re. Регистр букв игнорируется, пробелы нормализуются.
+Правила начинают действовать при следующей проверке и блокируют запрос
+до генерации. Совпадения в ответах и собираемых материалах скрываются.
+
+Основные вызовы из Python
+
+  PresetManager(paths=PATHS).list_presets(user=False)
+  PresetManager(paths=PATHS).apply_preset(name, user=False)
+  PresetManager(paths=PATHS).save_preset(name, preset, user=False)
+  PresetManager(paths=PATHS).delete_user_preset(name)
+  QualityJudge().check(*texts)
+  TopicGuard(paths=PATHS).check_request(text)
+  TopicGuard(paths=PATHS).filter_output(text)
+  TraceLogger(paths=PATHS, admin_pt_diagnostics=False).summary(limit=20)
+  TraceLogger(paths=PATHS, admin_pt_diagnostics=True).pt_diagnostics(model, training_steps=None)
+
+Импортируйте эти классы и Preset из extras. Для личного набора передавайте
+user=True. QualityJudge.check возвращает accepted, tags и reasons.
+
+ОБЩИЙ ПУЛ
+
+У всех моделей одни и те же два окна. Первое вмещает 100 000 единиц
+расхода за 5 часов, второе — 1 000 000 единиц за 7 суток. Ёмкости заданы
+в limits.py. Каждое окно отсчитывается от первого расхода после сброса.
+Команда /usage также указывает момент сброса по UTC.
+
+  effective_cost = (input_tokens + 4 * output_tokens + 4 * thinking_tokens) * burn_rate
+
+Коэффициент берётся из каталога выбранной модели. Перед генерацией пул
+временно резервирует расход на вход и максимальный ответ. После генерации
+учитывается фактический расход, а остаток резерва возвращается в исходное
+окно, пока оно действует. Вход включает начальный токен BOS. Выход
+включает EOS, если модель его сгенерировала. В режимах мышления с
+черновым проходом его фактические токены учитываются как thinking_tokens.
+
+В режиме администратора генерация учитывается только в общем счётчике
+фактических токенов. Счётчик и окна сохраняются между запусками.
+
+ПАРАМЕТРЫ LOAD
+
+  --instantiate
+      Инициализировать и сохранить веса, если .pt ещё отсутствует.
+      При наличии .pt загружаются сохранённые веса.
+
+  --preset {tiny,small,medium}
+      Локальная архитектура для нового файла. По умолчанию используется tiny.
+      При загрузке существующего файла архитектура берётся из файла.
+      Явно указанный пресет должен совпадать с сохранённой архитектурой.
+
+      Пресет   Контекст   Ширина   Слои   Головы   Dropout
+      tiny           128       64      2        4       0.0
+      small          256      128      4        4       0.0
+      medium         512      256      6        8       0.0
+
+      Размер локального контекста ограничен значением в спецификации модели.
+
+  --device DEVICE
+      Устройство PyTorch. Для load и обычного chat по умолчанию cpu.
+      Режим 7 без --device автоматически использует CUDA при её доступности.
+      Для явного выбора первой карты NVIDIA укажите cuda:0.
+
+ПРИМЕРЫ
+
+  python -m engine enable vSONY-ultra
+  python -m engine disable v1.0
+  python -m engine models
+  python -m engine show vSONY-ultra
+  python -m engine load vSONY-ultra --instantiate --preset small --device cpu
+
+  python -m engine only v1.0 vSONY-ultra
+  python -m engine only vSONY-ultra
+  python -m engine only v1.0
+
+ДАННЫЕ И НАСТРОЙКИ
+
+Каталог по умолчанию — ~/.bogsonyai. В Windows это .bogsonyai внутри профиля пользователя.
+
+  models/<MODEL_ID>.pt   Веса и локальная архитектура отдельной модели.
+  benchmarks/*.json     Отчёты бенчмарка этапа 6.
+  vision/encoder.pt      Веса энкодера зрения, векторы и подписи примеров.
+  api_keys.json          Внешние профили, активный профиль и ключи открытым текстом.
+  settings.json         Подключённые модели (enabled_models) и настройки UI (ui).
+  local_backends.json   Псевдонимы и параметры сторонних локальных моделей.
+  personas.json         Профили характера, тона и манеры, активный профиль.
+  examples.jsonl        Примеры ответов и шуток с тегами для few-shot и SFT.
+  style_kb.jsonl        Текстовые заметки для локального поиска.
+  ui_config.json        Пользовательские настройки интерфейса.
+  chats/<CHAT_ID>.json  Архив сообщений, состояние памяти и видимость чата.
+  projects/<ID>.json    Карта проекта и путь к его корневой папке.
+  long_memory.json     Именованные записи долговременной памяти.
+  .memory_state.json   Выбор активного чата и проекта для пользователя.
+  agents/index.json     Профили агентов и активный профиль.
+  agents/actions.jsonl  Журнал вызовов файловых и системных инструментов.
+  agents/history/      Снимки файловых операций по рабочим папкам.
+  usage.json            Общий счётчик токенов, расход в окнах и время сброса.
+  web_cache.json        Кэш результатов поиска и очищенных страниц.
+  web_staging.jsonl     Записи для ручной модерации и решения об отклонении.
+  web_corpus.jsonl      Материалы, принятые или исправленные вручную.
+  chat_staging.jsonl    Пары из чата и записи об отклонении.
+  user_experience.jsonl Одобренные и исправленные пары из чата.
+  ab_staging.jsonl      Сгенерированные A/B-пары с ID для выбора в другом сеансе.
+  preferences.jsonl    Решения по A/B-парам, включая отклонение обоих вариантов.
+  presets.json         Общие пресеты.
+  user_presets.json    Личные пресеты.
+  traces.jsonl         Метаданные генерации, правок, снимков и повторов.
+  topic_guard.json     Состояние фильтра тем и правила.
+
+Чтобы использовать отдельный каталог данных в текущей сессии PowerShell:
+
+  $env:BOGSONY_HOME = Join-Path $PWD.Path '.bogsonyai-dev'
+  python -m engine load v1.0 --instantiate --device cpu
+  Remove-Item Env:BOGSONY_HOME
+
+ИДЕНТИФИКАТОРЫ МОДЕЛЕЙ
+
+Используйте регистр букв как в списке. Текущий ультрафлагман — vSONY-ultra (~1Q).
+
+  v1.0-trash, v1.0, v1.5
+  v2.0-trash, v2.0, v2.1, v2.5, v2.8
+  v3.0-lite, v3.0, v3.1, v3.5, v3.8
+  v4.0-lite, v4.0, v4.1, v4.5, v4.8
+  v5.0-mini, v5.0, v5.1, v5.5, v5.8
+  v6.0-mini, v6.0, v6.1, v6.5, v6.8
+  v7.0-lite, v7.0, v7.1, v7.5, v7.8
+  v8.0-lite, v8.0, v8.1, v8.5, v8.8
+  v9.0-pro, v9.0-think, v9.1, v9.5, v9.8-max
+  vX-pro, vX-think, vX-ultra
+  vSONY-ultra

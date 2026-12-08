@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" role="img" aria-labelledby="title description">
+  <title id="title">bogsony ai</title>
+  <desc id="description">Буква B с синей нейронной дугой и белым основанием в форме сообщения.</desc>
+  <defs>
+    <linearGradient id="arc" x1="25" y1="53" x2="95" y2="21" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2146DE"/>
+      <stop offset="1" stop-color="#29A7F2"/>
+    </linearGradient>
+  </defs>
+  <path d="M22 56h43c14 0 22 7 22 17s-8 17-22 17H41l-19 9V56Z"
+        fill="#FFF" stroke="#101C38" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M22 56V41c0-15 12-24 29-24 13 0 22 7 22 17 0 12-11 20-29 20H22m48-30 12-8h14m-25 24 11 5h10"
+        fill="none" stroke="url(#arc)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#FFF" stroke="#268BEF" stroke-width="3">
+    <circle cx="51" cy="17" r="5"/>
+    <circle cx="96" cy="16" r="5"/>
+    <circle cx="92" cy="45" r="5"/>
+  </g>
+  <g fill="none" stroke="#101C38" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- bogsony -->
+    <path d="M121 39v29m0-10c0-13 18-13 18 0s-18 13-18 0"/>
+    <path d="M147 58c0-13 18-13 18 0s-18 13-18 0Z"/>
+    <path d="M191 48v20c0 9-9 12-16 8m16-18c0-13-18-13-18 0s18 13 18 0"/>
+    <path d="M214 50c-5-4-15-3-15 3s15 3 15 10c0 6-10 7-16 3"/>
+    <path d="M222 58c0-13 18-13 18 0s-18 13-18 0Z"/>
+    <path d="M248 68V48m0 7c1-8 16-11 16 1v12"/>
+    <path d="m272 48 9 20m9-20-12 27c-1 2-3 3-6 3"/>
+  </g>
+  <g fill="none" stroke="#2146DE" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ai -->
+    <path d="M324 48v20m0-10c0-13-18-13-18 0s18 13 18 0m11-10v20"/>
+    <circle cx="335" cy="41" r="2" fill="#2146DE" stroke="none"/>
+  </g>
+</svg>
